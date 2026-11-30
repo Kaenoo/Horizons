@@ -10,6 +10,7 @@ import { nextOccurrenceLabel } from '../lib/recurrence'
 import { upcomingReminders, useGoals } from '../store/goalsStore'
 import GoalCard from '../components/goals/GoalCard'
 import QuickNote from '../components/home/QuickNote'
+import Button from '../components/ui/Button'
 import StatCard from '../components/ui/StatCard'
 import Icon from '../components/ui/Icon'
 
@@ -33,7 +34,7 @@ function CategoryPreview({ goals }) {
                 setTab(c.id)
                 setView('horizons')
               }}
-              className="flex items-center gap-3 rounded-xl px-1.5 py-2 transition-colors hover:bg-canvas active:bg-elevated"
+              className="flex min-h-11 items-center gap-3 rounded-xl px-1.5 transition-colors hover:bg-canvas active:bg-elevated"
             >
               <span className={`size-2 rounded-full ${c.color}`} />
               <span className="flex-1 text-left text-[14px] font-medium">
@@ -67,8 +68,8 @@ function Upcoming({ goals, onOpenForm }) {
           Échéances imminentes
         </h2>
         <div className="flex flex-col gap-3 md:grid md:grid-cols-2 md:gap-4">
-          {upcoming.map((g) => (
-            <GoalCard key={g.id} goal={g} onEdit={onOpenForm} />
+          {upcoming.map((g, i) => (
+            <GoalCard key={g.id} goal={g} onEdit={onOpenForm} index={i} />
           ))}
         </div>
     </section>
@@ -121,6 +122,7 @@ function Reminders({ goals, onOpenForm }) {
 export default function Home({ onOpenForm }) {
   const goals = useGoals((s) => s.goals)
   const setView = useGoals((s) => s.setActiveView)
+  const setTab = useGoals((s) => s.setHorizonsTab)
 
   const active = goals.filter((g) => g.status !== 'done').length
   const done = goals.filter((g) => g.status === 'done').length
@@ -141,12 +143,22 @@ export default function Home({ onOpenForm }) {
 
   return (
     <div className="anim-view mx-auto flex w-full max-w-md flex-col gap-6 pb-6 md:max-w-4xl lg:max-w-5xl">
-      <header className="safe-top flex flex-col gap-1 px-5 md:px-8 lg:px-10">
-        <p className="text-[13px] text-subtle">{subtitleForDay()}</p>
-        <h1 className="text-[24px] leading-tight font-bold tracking-tight">
-          {greeting()},
-          <span className="text-accent"> c’est quoi la suite ?</span>
-        </h1>
+      <header className="safe-top flex items-start justify-between gap-3 px-5 md:px-8 lg:px-10">
+        <div className="flex flex-col gap-1">
+          <p className="text-[13px] text-subtle">{subtitleForDay()}</p>
+          <h1 className="text-[24px] leading-tight font-bold tracking-tight">
+            {greeting()},
+            <span className="text-accent"> c’est quoi la suite ?</span>
+          </h1>
+        </div>
+        <Button
+          size="icon"
+          aria-label="Nouvel objectif"
+          onClick={() => onOpenForm()}
+          className="mt-0.5 shadow-lg shadow-accent/20"
+        >
+          <Icon name="plus" className="size-5" strokeWidth={2.4} />
+        </Button>
       </header>
 
       <section className="px-5 md:px-8 lg:px-10">
@@ -165,12 +177,25 @@ export default function Home({ onOpenForm }) {
 
       {inProgress.length > 0 && (
         <section className="flex flex-col gap-3 px-5 md:px-8 lg:px-10">
-          <h2 className="text-[13px] font-semibold tracking-wide text-subtle uppercase">
-            En cours
-          </h2>
+          <div className="flex items-center justify-between gap-3">
+            <h2 className="text-[13px] font-semibold tracking-wide text-subtle uppercase">
+              En cours
+            </h2>
+            <button
+              type="button"
+              onClick={() => {
+                setTab(inProgress[0]?.category ?? 'short')
+                setView('horizons')
+              }}
+              className="inline-flex min-h-9 items-center gap-1 rounded-lg px-1.5 text-[12.5px] font-medium text-accent transition-colors hover:bg-accent-soft active:scale-95"
+            >
+              Tout voir
+              <Icon name="chevron" className="size-3.5 -rotate-90" />
+            </button>
+          </div>
           <div className="flex flex-col gap-3 md:grid md:grid-cols-2 md:gap-4">
-            {inProgress.map((g) => (
-              <GoalCard key={g.id} goal={g} onEdit={onOpenForm} />
+            {inProgress.map((g, i) => (
+              <GoalCard key={g.id} goal={g} onEdit={onOpenForm} index={i} />
             ))}
           </div>
         </section>
@@ -183,8 +208,8 @@ export default function Home({ onOpenForm }) {
       {done === 0 && total === 0 ? (
         <section className="px-5 md:px-8 lg:px-10">
           <button
-            onClick={() => setView('horizons')}
-            className="anim-fade-in flex w-full items-center gap-4 rounded-2xl border border-dashed border-line bg-surface p-4 text-left transition-colors hover:border-accent"
+            onClick={() => onOpenForm()}
+            className="anim-fade-in flex w-full min-h-16 items-center gap-4 rounded-2xl border border-dashed border-line bg-surface p-4 text-left transition-colors hover:border-accent active:scale-[.99]"
           >
             <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-accent-soft text-accent">
               <Icon name="sparkles" className="size-5" />

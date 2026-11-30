@@ -8,12 +8,15 @@ import {
 } from '../../lib/format'
 import { RECURRENCES } from '../../lib/recurrence'
 import { useGoals } from '../../store/goalsStore'
+import { toast } from '../../store/toastStore'
 import Button from '../ui/Button'
 import Checkbox from '../ui/Checkbox'
+import ConfirmSheet from '../ui/ConfirmSheet'
 import Icon from '../ui/Icon'
 import SegmentedControl from '../ui/SegmentedControl'
 import Sheet from '../ui/Sheet'
 import Switch from '../ui/Switch'
+import SubtaskModal from './SubtaskModal'
 
 const RECURRENCE_SHORT = {
   none: 'Aucune',
@@ -53,6 +56,9 @@ export default function GoalForm({ goal, initialTitle, onClose }) {
 
   const [draft, setDraft] = useState(() => draftFromGoal(goal, initialTitle))
   const [dirty, setDirty] = useState(false)
+  const [invalid, setInvalid] = useState(false)
+  const [subtaskOpen, setSubtaskOpen] = useState(false)
+  const [confirmDiscard, setConfirmDiscard] = useState(false)
   const titleRef = useRef(null)
 
   useEffect(() => {
@@ -68,13 +74,16 @@ export default function GoalForm({ goal, initialTitle, onClose }) {
     setDirty(true)
   }
 
-  const addSubtask = () => {
+  const requestClose = () => {
+    if (dirty) setConfirmDiscard(true)
+    else onClose()
+  }
+
+  const addSubtask = (title) => {
     patch({
-      subtasks: [
-        ...draft.subtasks,
-        { id: uid(), title: '', done: false },
-      ],
+      subtasks: [...draft.subtasks, { id: uid(), title, done: false }],
     })
+    toast.success('Sous-tâche ajoutée')
   }
 
   const bumpSubtask = (index, p) => {
@@ -90,7 +99,14 @@ export default function GoalForm({ goal, initialTitle, onClose }) {
   }
 
   const save = () => {
-    if (!canSave) return
+    if (!canSave) {
+      setInvalid(false)
+      requestAnimationFrame(() => setInvalid(true))
+      setTimeout(() => setInvalid(false), 500)
+      titleRef.current?.focus()
+      toast.error('Ajoutez un titre à l’objectif.')
+      return
+    }
     const subtasks = draft.subtasks
       .map((s) => ({ id: s.id, title: s.title.trim(), done: s.done }))
       .filter((s) => s.title.length > 0)
@@ -119,13 +135,14 @@ export default function GoalForm({ goal, initialTitle, onClose }) {
         subtasks: subtasks.map((s) => ({ ...s, title: s.title })),
       })
     }
+    toast.success(editing ? 'Objectif mis à jour' : 'Objectif créé')
     onClose()
   }
 
   return (
     <Sheet
       open
-      onClose={onClose}
+      onClose={requestClose}
       icon={editing ? 'pencil' : 'plus'}
       title={editing ? 'Modifier l’objectif' : 'Nouvel objectif'}
     >
@@ -136,11 +153,18 @@ export default function GoalForm({ goal, initialTitle, onClose }) {
           </label>
           <input
             ref={titleRef}
+            data-autofocus
             value={draft.title}
-            onChange={(e) => patch({ title: e.target.value })}
+            onChange={(e) => {
+              if (invalid) setInvalid(false)
+              patch({ title: e.target.value })
+            }}
             placeholder="Ex. Courir un semi-marathon"
             maxLength={120}
-            className="w-full rounded-xl border border-line bg-canvas px-3.5 py-3 text-[15px] outline-none transition-colors placeholder:text-faint focus:border-accent"
+            aria-invalid={invalid}
+            className={`w-full rounded-xl border bg-canvas px-3.5 py-3 text-[15px] outline-none transition-colors placeholder:text-faint focus:border-accent ${
+              invalid ? 'anim-shake border-danger' : 'border-line'
+            }`}
           />
         </div>
 
@@ -244,18 +268,28 @@ export default function GoalForm({ goal, initialTitle, onClose }) {
               <span className="text-faint">({draft.subtasks.length})</span>
             </label>
             <button
-              onClick={addSubtask}
-              className="inline-flex items-center gap-1 text-[12.5px] font-medium text-accent hover:underline"
+              type="button"
+              onClick={() => setSubtaskOpen(true)}
+              className="inline-flex min-h-9 items-center gap-1 rounded-lg px-1.5 text-[12.5px] font-medium text-accent transition-colors hover:bg-accent-soft active:scale-95"
             >
-              <Icon name="plus" className="size-3.5" strokeWidth={2.4} />
+              <Icon name="plus" className="size-4" strokeWidth={2.4} />
               Ajouter
             </button>
           </div>
 
           {draft.subtasks.length === 0 ? (
-            <p className="rounded-xl border border-dashed border-line px-4 py-3 text-[12.5px] text-faint">
-              Aucune sous-tâche. Ajoutez-en pour suivre la progression.
-            </p>
+            <button
+              type="button"
+              onClick={() => setSubtaskOpen(true)}
+              className="flex w-full items-center gap-3 rounded-xl border border-dashed border-line px-4 py-3 text-left transition-colors hover:border-accent hover:bg-canvas active:scale-[.99]"
+            >
+              <span className="flex size-8 items-center justify-center rounded-lg bg-accent-soft text-accent">
+                <Icon name="plus" className="size-4" />
+              </span>
+              <span className="text-[12.5px] text-subtle">
+                Ajoutez une sous-tâche pour suivre la progression.
+              </span>
+            </button>
           ) : (
             <div className="flex flex-col gap-2">
               {draft.subtasks.map((st, i) => (
@@ -288,20 +322,36 @@ export default function GoalForm({ goal, initialTitle, onClose }) {
         </div>
 
         <div className="flex gap-2 pt-1">
-          <Button variant="ghost" className="flex-1" onClick={onClose}>
+          <Button variant="ghost" className="flex-1" onClick={requestClose}>
             Annuler
           </Button>
-          <Button className="flex-1" disabled={!canSave} onClick={save}>
+          <Button className="flex-1" onClick={save}>
             {editing ? 'Enregistrer' : 'Créer'}
           </Button>
         </div>
 
-        {dirty && !canSave && (
-          <p className="anim-fade-in -mt-2 text-center text-[12px] text-faint">
+        {invalid && (
+          <p className="anim-fade-in -mt-2 text-center text-[12px] font-medium text-danger">
             Le titre est requis.
           </p>
         )}
       </div>
+
+      <SubtaskModal
+        open={subtaskOpen}
+        onClose={() => setSubtaskOpen(false)}
+        onAdd={addSubtask}
+        goalTitle={draft.title.trim()}
+      />
+
+      <ConfirmSheet
+        open={confirmDiscard}
+        onClose={() => setConfirmDiscard(false)}
+        onConfirm={onClose}
+        title="Abandonner les modifications ?"
+        message="Vos changements sur cet objectif ne seront pas enregistrés."
+        confirmLabel="Abandonner"
+      />
     </Sheet>
   )
 }

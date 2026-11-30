@@ -9,7 +9,8 @@ Horizons stocke tout sur votre appareil (localStorage) et fonctionne parfaitemen
 ## ✨ Fonctionnalités
 
 - **3 horizons** : objectifs **Court** (< 3 mois), **Moyen** (3-12 mois) et **Long** terme (> 1 an)
-- **Sous-tâches** : chaque objectif peut être découpé en tâches cochant une progression
+- **Sous-tâches** : chaque objectif peut être découpé en tâches cochant une progression ; l’ajout se fait dans une modale dédiée (saisie en série)
+- **Retours d’action** : toasts discrets pour les créations, suppressions, changements de statut et réglages, avec « Annuler » sur les suppressions
 - **Statuts** : À faire → En cours → Terminé (avancement auto selon les sous-tâches cochées)
 - **Échéances** : date limite optionnelle, rappels « aujourd'hui », « demain », retards signalés
 - **Rappels** : un rappel par objectif (date + heure), récurrences Aucune / Jour / Semaine / Mois / Année, toast intra-app, notifications système tant que l'app est ouverte

@@ -1,8 +1,6 @@
 import { useState } from 'react'
-import {
-  goalProgress,
-  useGoals,
-} from '../../store/goalsStore'
+import { goalProgress, useGoals } from '../../store/goalsStore'
+import { toast } from '../../store/toastStore'
 import { STATUSES, STATUS_MAP } from '../../lib/constants'
 import {
   daysUntil,
@@ -13,23 +11,22 @@ import {
 import { nextOccurrenceLabel } from '../../lib/recurrence'
 import Button from '../ui/Button'
 import Checkbox from '../ui/Checkbox'
+import ConfirmSheet from '../ui/ConfirmSheet'
 import Icon from '../ui/Icon'
 import ProgressBar from '../ui/ProgressBar'
+import SubtaskModal from './SubtaskModal'
 
 const CAT = {
   short: {
     dot: 'bg-court',
-    chip: 'bg-court-soft text-court',
     bar: 'bg-court',
   },
   medium: {
     dot: 'bg-moyen',
-    chip: 'bg-moyen-soft text-moyen',
     bar: 'bg-moyen',
   },
   long: {
     dot: 'bg-long',
-    chip: 'bg-long-soft text-long',
     bar: 'bg-long',
   },
 }
@@ -47,8 +44,13 @@ function CycleStatus({ goal }) {
 
   return (
     <button
-      onClick={() => setStatus(goal.id, next.id)}
-      className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11.5px] font-medium transition-all active:scale-95 ${STATUS_STYLE[goal.status]}`}
+      onClick={() => {
+        setStatus(goal.id, next.id)
+        toast.info(`Statut : ${next.label}`)
+      }}
+      title={`Passer à « ${next.label} »`}
+      aria-label={`Statut : ${STATUS_MAP[goal.status].label}. Passer à ${next.label}.`}
+      className={`inline-flex min-h-9 shrink-0 items-center gap-1 rounded-full px-3 text-[11.5px] font-medium transition-all hover:brightness-95 active:scale-95 ${STATUS_STYLE[goal.status]}`}
     >
       {STATUS_MAP[goal.status].label}
       <Icon name="chevron" className="size-3 -rotate-90" strokeWidth={2.4} />
@@ -56,11 +58,14 @@ function CycleStatus({ goal }) {
   )
 }
 
-export default function GoalCard({ goal, onEdit }) {
+export default function GoalCard({ goal, onEdit, index = 0 }) {
   const [expanded, setExpanded] = useState(false)
-  const toggleSubtask = useGoals((s) => s.toggleSubtask)
-  const deleteGoal = useGoals((s) => s.deleteGoal)
+  const [subtaskOpen, setSubtaskOpen] = useState(false)
   const [confirming, setConfirming] = useState(false)
+  const toggleSubtask = useGoals((s) => s.toggleSubtask)
+  const addSubtask = useGoals((s) => s.addSubtask)
+  const deleteGoal = useGoals((s) => s.deleteGoal)
+  const restoreGoal = useGoals((s) => s.restoreGoal)
 
   const progress = goalProgress(goal)
   const pct = Math.round(progress * 100)
@@ -69,18 +74,41 @@ export default function GoalCard({ goal, onEdit }) {
   const due = goal.dueDate ? daysUntil(goal.dueDate) : null
   const overdue = goal.status !== 'done' && due != null && due < 0
   const today = goal.status !== 'done' && due === 0
+  const cat = CAT[goal.category] ?? CAT.short
 
-  const cat = CAT[goal.category]
+  const toggle = (st) => {
+    toggleSubtask(goal.id, st.id)
+    if (!st.done && goal.status !== 'done' && doneCount + 1 === subtaskCount) {
+      toast.success('Objectif terminé — bravo !')
+    }
+  }
+
+  const add = (title) => {
+    addSubtask(goal.id, title)
+    setExpanded(true)
+    toast.success('Sous-tâche ajoutée')
+  }
+
+  const confirmDelete = () => {
+    const at = useGoals.getState().goals.findIndex((g) => g.id === goal.id)
+    deleteGoal(goal.id)
+    setConfirming(false)
+    toast.info('Objectif supprimé', {
+      duration: 5000,
+      action: { label: 'Annuler', onClick: () => restoreGoal(goal, at) },
+    })
+  }
 
   return (
     <article
-      className={`overflow-hidden rounded-2xl border border-line bg-surface transition-shadow ${expanded ? 'shadow-md' : 'shadow-sm'}`}
+      style={{ '--stagger': `${Math.min(index, 8) * 45}ms` }}
+      className={`anim-stagger overflow-hidden rounded-2xl border border-line bg-surface transition-shadow duration-200 ${
+        expanded ? 'shadow-md' : 'shadow-sm'
+      }`}
     >
       <div className="flex flex-col gap-2.5 p-4">
         <div className="flex items-start gap-3">
-          <span
-            className={`mt-0.5 size-2 shrink-0 rounded-full ${cat.dot}`}
-          />
+          <span className={`mt-2 size-2 shrink-0 rounded-full ${cat.dot}`} />
           <div className="min-w-0 flex-1">
             <h3
               className={`text-[15.5px] leading-snug font-semibold ${
@@ -137,19 +165,20 @@ export default function GoalCard({ goal, onEdit }) {
             className="flex-1"
             barClassName={progress >= 1 ? 'bg-ok' : cat.bar}
             height="h-1"
+            label={`Progression de « ${goal.title} »`}
           />
           <span className="text-[11.5px] font-semibold tabular-nums text-subtle">
             {pct}%
           </span>
         </div>
 
-        <div className="flex items-center gap-1 pl-5">
+        <div className="flex items-center gap-0.5 pl-4">
           {onEdit && (
             <Button
               variant="ghost"
               size="icon-sm"
               onClick={() => onEdit(goal)}
-              aria-label="Modifier"
+              aria-label="Modifier l’objectif"
             >
               <Icon name="pencil" className="size-4" />
             </Button>
@@ -159,7 +188,7 @@ export default function GoalCard({ goal, onEdit }) {
               variant="ghost"
               size="icon-sm"
               onClick={() => setExpanded((v) => !v)}
-              aria-label={expanded ? 'Replier' : 'Déplier les sous-tâches'}
+              aria-label={expanded ? 'Replier les sous-tâches' : 'Déplier les sous-tâches'}
               aria-expanded={expanded}
             >
               <Icon
@@ -168,58 +197,65 @@ export default function GoalCard({ goal, onEdit }) {
               />
             </Button>
           )}
+          <Button
+            variant="ghost"
+            size="icon-sm"
+            onClick={() => setSubtaskOpen(true)}
+            aria-label="Ajouter une sous-tâche"
+          >
+            <Icon name="plus" className="size-4" />
+          </Button>
 
-          {!confirming ? (
-            <Button
-              variant="ghost"
-              size="icon-sm"
-              onClick={() => setConfirming(true)}
-              aria-label="Supprimer"
-              className="ml-auto text-faint hover:text-danger"
-            >
-              <Icon name="trash" className="size-4" />
-            </Button>
-          ) : (
-            <span className="anim-fade-in ml-auto flex items-center gap-1">
-              <span className="text-[12px] text-subtle">Supprimer ?</span>
-              <Button
-                variant="danger-ghost"
-                size="icon-sm"
-                onClick={() => {
-                  deleteGoal(goal.id)
-                  setConfirming(false)
-                }}
-                aria-label="Confirmer la suppression"
-              >
-                <Icon name="check" className="size-4" />
-              </Button>
-              <Button
-                variant="ghost"
-                size="icon-sm"
-                onClick={() => setConfirming(false)}
-                aria-label="Annuler"
-              >
-                <Icon name="x" className="size-4" />
-              </Button>
-            </span>
-          )}
+          <Button
+            variant="ghost"
+            size="icon-sm"
+            onClick={() => setConfirming(true)}
+            aria-label="Supprimer l’objectif"
+            className="ml-auto text-faint hover:bg-danger-soft hover:text-danger"
+          >
+            <Icon name="trash" className="size-4" />
+          </Button>
         </div>
       </div>
 
       {expanded && subtaskCount > 0 && (
-        <div className="border-t border-line bg-canvas/60 px-4 py-3">
+        <div className="anim-fade-in border-t border-line bg-canvas/60 px-4 py-3">
           <div className="flex flex-col gap-2.5">
             {goal.subtasks.map((st) => (
               <Checkbox
                 key={st.id}
                 checked={st.done}
-                onChange={() => toggleSubtask(goal.id, st.id)}
+                onChange={() => toggle(st)}
                 label={st.title}
               />
             ))}
           </div>
+          <button
+            type="button"
+            onClick={() => setSubtaskOpen(true)}
+            className="mt-2.5 inline-flex min-h-9 items-center gap-1.5 rounded-lg px-1 text-[12.5px] font-medium text-accent transition-colors hover:bg-accent-soft active:scale-95"
+          >
+            <Icon name="plus" className="size-4" strokeWidth={2.4} />
+            Ajouter une sous-tâche
+          </button>
         </div>
       )}
+
+      <SubtaskModal
+        open={subtaskOpen}
+        onClose={() => setSubtaskOpen(false)}
+        onAdd={add}
+        goalTitle={goal.title}
+      />
+
+      <ConfirmSheet
+        open={confirming}
+        onClose={() => setConfirming(false)}
+        onConfirm={confirmDelete}
+        title="Supprimer cet objectif ?"
+        message={`« ${goal.title} » et ses ${subtaskCount} sous-tâche${subtaskCount > 1 ? 's' : ''} seront supprimés. Vous pourrez annuler juste après.`}
+        confirmLabel="Supprimer"
+      />
     </article>
   )
 }

@@ -126,6 +126,42 @@ export const useGoals = create((set, _get) => ({
     set((s) => ({ goals: s.goals.filter((g) => g.id !== id) }))
   },
 
+  /** Réinsère un objectif supprimé (utilisé par le « Annuler » des toasts). */
+  restoreGoal: (goal, index = 0) => {
+    if (!goal) return
+    set((s) => {
+      if (s.goals.some((g) => g.id === goal.id)) return s
+      const goals = [...s.goals]
+      goals.splice(Math.max(0, Math.min(index, goals.length)), 0, normalizeGoal(goal))
+      return { goals }
+    })
+  },
+
+  restoreGoals: (goals) => {
+    set({ goals: (goals ?? []).map(normalizeGoal).filter(Boolean) })
+  },
+
+  addSubtask: (goalId, title) => {
+    const text = typeof title === 'string' ? title.trim() : ''
+    if (!text) return null
+    const subtask = { id: uid(), title: text, done: false }
+    const updatedAt = new Date().toISOString()
+    set((s) => ({
+      goals: s.goals.map((g) => {
+        if (g.id !== goalId) return g
+        const subtasks = [...g.subtasks, subtask]
+        const status =
+          g.status === 'done'
+            ? subtasks.some((st) => st.done)
+              ? 'in_progress'
+              : 'todo'
+            : g.status
+        return { ...g, subtasks, status, updatedAt }
+      }),
+    }))
+    return subtask.id
+  },
+
   setStatus: (id, status) => {
     const updatedAt = new Date().toISOString()
     set((s) => ({
