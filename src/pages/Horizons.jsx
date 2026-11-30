@@ -22,9 +22,10 @@ function StatusFilter({ value, onChange, counts }) {
           <button
             key={o.id}
             onClick={() => onChange(o.id)}
-            className={`inline-flex shrink-0 items-center whitespace-nowrap rounded-full px-3.5 py-1.5 text-[12.5px] font-medium transition-all ${
+            aria-pressed={active}
+            className={`inline-flex min-h-10 shrink-0 items-center whitespace-nowrap rounded-full px-4 text-[12.5px] font-medium transition-all active:scale-95 ${
               active
-                ? 'bg-accent text-on-accent'
+                ? 'bg-accent text-on-accent shadow-sm shadow-accent/25'
                 : 'bg-elevated text-subtle hover:text-ink'
             }`}
           >
@@ -118,8 +119,8 @@ export default function Horizons({ onOpenForm }) {
           key={statusFilter}
           className="anim-fade-in flex flex-col gap-3 px-5 md:px-8 lg:px-10 md:grid md:grid-cols-2 md:gap-4 xl:grid-cols-3"
         >
-          {visible.map((goal) => (
-            <GoalCard key={goal.id} goal={goal} onEdit={onOpenForm} />
+          {visible.map((goal, i) => (
+            <GoalCard key={goal.id} goal={goal} onEdit={onOpenForm} index={i} />
           ))}
         </div>
       )}

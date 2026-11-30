@@ -155,6 +155,37 @@ describe('CRUD du store', () => {
     expect(useGoals.getState().goals).toHaveLength(0)
   })
 
+  it('restoreGoal réinsère à sa place et ignore les doublons', () => {
+    const first = seed()
+    useGoals.getState().addGoal({ title: 'Second' })
+    const deleted = useGoals.getState().goals[0]
+    useGoals.getState().deleteGoal(deleted.id)
+    useGoals.getState().restoreGoal(deleted, 0)
+    expect(useGoals.getState().goals.map((g) => g.id)).toEqual([
+      deleted.id,
+      first,
+    ])
+    useGoals.getState().restoreGoal(deleted, 0)
+    expect(useGoals.getState().goals).toHaveLength(2)
+  })
+
+  it('restoreGoals restaure une liste complète', () => {
+    const snapshot = [makeGoal({ id: 'a' }), makeGoal({ id: 'b' })]
+    useGoals.setState({ goals: [] })
+    useGoals.getState().restoreGoals(snapshot)
+    expect(useGoals.getState().goals.map((g) => g.id)).toEqual(['a', 'b'])
+  })
+
+  it('addSubtask ajoute une tâche et réactive un objectif terminé', () => {
+    const id = seed()
+    useGoals.getState().setStatus(id, 'done')
+    useGoals.getState().addSubtask(id, '  Nouvelle étape  ')
+    const g = useGoals.getState().goals[0]
+    expect(g.status).toBe('todo')
+    expect(g.subtasks.at(-1)).toMatchObject({ title: 'Nouvelle étape', done: false })
+    expect(useGoals.getState().addSubtask(id, '  ')).toBeNull()
+  })
+
   it('setStatus modifie le statut', () => {
     const id = seed()
     useGoals.getState().setStatus(id, 'done')

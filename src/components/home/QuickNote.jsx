@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { useGoals } from '../../store/goalsStore'
+import { toast } from '../../store/toastStore'
 import Button from '../ui/Button'
 import Icon from '../ui/Icon'
 
@@ -13,6 +14,7 @@ export default function QuickNote({ onOpenOptions }) {
     if (!text) return
     addGoal({ title: text, category: 'short' })
     setTitle('')
+    toast.success('Objectif ajouté à Court terme')
   }
 
   return (

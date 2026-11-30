@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useGoals } from '../store/goalsStore'
+import { toast } from '../store/toastStore'
 import { exportGoalsToFile, readImportFile } from '../lib/io'
 import { THEME_OPTIONS, useTheme } from '../hooks/useTheme'
 import useInstallPrompt from '../hooks/useInstallPrompt'
@@ -73,20 +74,16 @@ export default function Settings() {
   const goals = useGoals((s) => s.goals)
   const importGoals = useGoals((s) => s.importGoals)
   const resetAll = useGoals((s) => s.resetAll)
+  const restoreGoals = useGoals((s) => s.restoreGoals)
   const { installed, isIOS, canInstall, promptInstall } = useInstallPrompt()
 
   const fileRef = useRef(null)
 
   const [confirmReset, setConfirmReset] = useState(false)
-  const [resetHappened, setResetHappened] = useState(false)
   const [showIosInstall, setShowIosInstall] = useState(false)
   const [pendingImport, setPendingImport] = useState(null)
-  const [importMessage, setImportMessage] = useState(null)
-  const [importError, setImportError] = useState(null)
 
   const [perm, setPerm] = useState(notificationPermission())
-  const [permMsg, setPermMsg] = useState(null)
-  const [permError, setPermError] = useState(null)
 
   const initialConfig = loadPushConfig()
   const [configUrl, setConfigUrl] = useState(initialConfig?.url ?? '')
@@ -95,8 +92,6 @@ export default function Settings() {
   const [editingConfig, setEditingConfig] = useState(!initialConfig)
   const [configSaved, setConfigSaved] = useState(Boolean(initialConfig))
   const [pushEnabled, setPushEnabled] = useState(false)
-  const [pushMsg, setPushMsg] = useState(null)
-  const [pushError, setPushError] = useState(null)
 
   useEffect(() => {
     let cancelled = false
@@ -124,20 +119,18 @@ export default function Settings() {
   }, [goals])
 
   const handleFile = async (file) => {
-    setImportError(null)
-    setImportMessage(null)
     try {
       const parsed = await readImportFile(file)
       setPendingImport(parsed)
     } catch (err) {
-      setImportError(err?.message ?? 'Fichier invalide.')
+      toast.error(err?.message ?? 'Fichier invalide.')
     }
   }
 
   const onImport = async (replace) => {
     importGoals(pendingImport, { replace })
     setPendingImport(null)
-    setImportMessage(
+    toast.success(
       replace
         ? 'Données remplacées par celles du fichier.'
         : 'Objectifs importés, sans doublons.',
@@ -145,18 +138,16 @@ export default function Settings() {
   }
 
   const requestPerm = async () => {
-    setPermMsg(null)
-    setPermError(null)
     const result = await requestNotificationPermission()
     setPerm(result)
-    if (result === 'granted') setPermMsg('Notifications autorisées.')
-    else if (result === 'denied') setPermError('Autorisation refusée. Réactivez-la dans les réglages du navigateur.')
+    if (result === 'granted') toast.success('Notifications autorisées.')
+    else if (result === 'denied')
+      toast.error('Autorisation refusée. Réactivez-la dans les réglages du navigateur.')
   }
 
   const saveConfig = () => {
-    setPushError(null)
     if (!configUrl.trim() || !configKey.trim() || !configVapid.trim()) {
-      setPushError('Les trois champs sont requis pour activer le push.')
+      toast.error('Les trois champs sont requis pour activer le push.')
       return
     }
     savePushConfig({
@@ -166,7 +157,7 @@ export default function Settings() {
     })
     setConfigSaved(true)
     setEditingConfig(false)
-    setPushMsg('Configuration enregistrée. La prochaine sync des rappels utilisera Supabase.')
+    toast.success('Configuration enregistrée.')
   }
 
   const removeConfig = () => {
@@ -178,28 +169,26 @@ export default function Settings() {
     setEditingConfig(true)
     setConfigSaved(false)
     setPushEnabled(false)
-    setPushMsg(null)
+    toast.info('Configuration Supabase effacée.')
   }
 
   const activatePush = async () => {
-    setPushError(null)
-    setPushMsg(null)
     const res = await enablePush()
     setPerm(notificationPermission())
     if (res.ok) {
       setPushEnabled(true)
-      setPushMsg('Notifications push activées sur cet appareil.')
+      toast.success('Notifications push activées sur cet appareil.')
     } else if (res.reason === 'permission') {
-      setPushError('Autorisation de notification refusée.')
+      toast.error('Autorisation de notification refusée.')
     } else {
-      setPushError('Impossible de s’abonner. Vérifiez clés et URL, puis que l’app est installée (iPhone).')
+      toast.error('Impossible de s’abonner. Vérifiez l’URL, les clés et l’installation de l’app.')
     }
   }
 
   const deactivatePush = async () => {
     await disablePush()
     setPushEnabled(false)
-    setPushMsg('Notifications push désactivées.')
+    toast.info('Notifications push désactivées.')
   }
 
   const pushCapableHere = pushCapable()
@@ -263,18 +252,6 @@ export default function Settings() {
               </Button>
             )}
           </Row>
-          {permMsg && (
-            <p className="anim-fade-in flex items-center gap-1.5 px-1 text-[12.5px] text-ok">
-              <Icon name="check" className="size-4" />
-              {permMsg}
-            </p>
-          )}
-          {permError && (
-            <p className="anim-fade-in flex items-center gap-1.5 px-1 text-[12.5px] text-danger">
-              <Icon name="alert" className="size-4" />
-              {permError}
-            </p>
-          )}
 
           <Row
             icon="send"
@@ -321,18 +298,6 @@ export default function Settings() {
                   </Button>
                 )}
               </div>
-              {pushMsg && (
-                <p className="anim-fade-in mt-2.5 flex items-center gap-1.5 text-[12.5px] text-ok">
-                  <Icon name="check" className="size-4" />
-                  {pushMsg}
-                </p>
-              )}
-              {pushError && (
-                <p className="anim-fade-in mt-2.5 flex items-center gap-1.5 text-[12.5px] text-danger">
-                  <Icon name="alert" className="size-4" />
-                  {pushError}
-                </p>
-              )}
             </div>
           )}
 
@@ -389,12 +354,6 @@ export default function Settings() {
                     className="w-full rounded-xl border border-line bg-canvas px-3 py-2.5 text-[13px] outline-none placeholder:text-faint focus:border-accent"
                   />
                 </div>
-                {pushError && editingConfig && (
-                  <p className="anim-fade-in flex items-center gap-1.5 text-[12.5px] text-danger">
-                    <Icon name="alert" className="size-4" />
-                    {pushError}
-                  </p>
-                )}
                 <Button onClick={saveConfig}>Enregistrer la configuration</Button>
               </div>
             </div>
@@ -422,7 +381,10 @@ export default function Settings() {
               size="sm"
               variant="subtle"
               disabled={goals.length === 0}
-              onClick={() => exportGoalsToFile(goals)}
+              onClick={() => {
+                exportGoalsToFile(goals)
+                toast.success('Export JSON téléchargé')
+              }}
             >
               Exporter
             </Button>
@@ -449,18 +411,6 @@ export default function Settings() {
             />
           </Row>
 
-          {importError && (
-            <p className="anim-fade-in flex items-center gap-1.5 px-1 text-[12.5px] text-danger">
-              <Icon name="alert" className="size-4" />
-              {importError}
-            </p>
-          )}
-          {importMessage && (
-            <p className="anim-fade-in flex items-center gap-1.5 px-1 text-[12.5px] text-ok">
-              <Icon name="check" className="size-4" />
-              {importMessage}
-            </p>
-          )}
 
           <button
             onClick={() => setConfirmReset(true)}
@@ -480,12 +430,6 @@ export default function Settings() {
             <Icon name="chevron" className="size-4 -rotate-90 text-danger" />
           </button>
 
-          {resetHappened && (
-            <p className="anim-fade-in flex items-center gap-1.5 px-1 text-[12.5px] text-ok">
-              <Icon name="check" className="size-4" />
-              Toutes les données ont été effacées.
-            </p>
-          )}
         </div>
       </Section>
 
@@ -594,11 +538,15 @@ export default function Settings() {
         open={confirmReset}
         onClose={() => setConfirmReset(false)}
         onConfirm={() => {
+          const snapshot = goals
           resetAll()
-          setResetHappened(true)
+          toast.info('Toutes les données ont été effacées', {
+            duration: 6000,
+            action: { label: 'Annuler', onClick: () => restoreGoals(snapshot) },
+          })
         }}
         title="Tout effacer ?"
-        message="Cette action supprime définitivement tous vos objectifs et leurs sous-tâches. Elle est irréversible."
+        message="Cette action supprime tous vos objectifs et leurs sous-tâches. Un bouton « Annuler » vous sera proposé juste après."
         confirmLabel="Tout effacer"
       />
     </div>

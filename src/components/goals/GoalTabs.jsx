@@ -31,7 +31,7 @@ export default function GoalTabs() {
           transform: `translateX(${index * 100}%)`,
         }}
       />
-      <div className="relative grid grid-cols-3">
+      <div role="tablist" aria-label="Horizon" className="relative grid grid-cols-3">
         {CATEGORIES.map((cat) => {
           const active = tab === cat.id
           const count = goals.filter((g) => g.category === cat.id).length
@@ -39,7 +39,9 @@ export default function GoalTabs() {
             <button
               key={cat.id}
               onClick={() => setTab(cat.id)}
-              className="flex flex-col items-center gap-0.5 py-2.5"
+              role="tab"
+              aria-selected={active}
+              className="flex min-h-12 flex-col items-center justify-center gap-0.5 py-2"
             >
               <span
                 className={`text-[14px] font-semibold transition-colors duration-200 ${

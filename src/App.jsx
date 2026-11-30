@@ -3,6 +3,7 @@ import { useGoals } from './store/goalsStore'
 import { useReminderScheduler } from './hooks/useReminderScheduler'
 import { usePushReminders } from './hooks/usePushReminders'
 import BottomNav from './components/layout/BottomNav'
+import ToastHub from './components/ui/ToastHub'
 import GoalForm from './components/goals/GoalForm'
 import Home from './pages/Home'
 import Horizons from './pages/Horizons'
@@ -41,6 +42,8 @@ export default function App() {
       </main>
 
       <BottomNav />
+
+      <ToastHub />
 
       {formOpen && (
         <GoalForm
